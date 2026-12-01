@@ -58,6 +58,7 @@ const Scheduler = (() => {
       const want = wants[staff[i].id];
       const wantDays = new Set(want ? want.days : []);
       const full = !!fullWork[staff[i].id];
+      const noWeekend = !!staff[i].noWeekend; // 土日勤務不可
       for (let d = 1; d <= N; d++) {
         const c = row[d];
         const capable = days[d].open.some(o => can(ctx, i, o.id));
@@ -70,6 +71,7 @@ const Scheduler = (() => {
         }
         else if (!capable) { w[d] = false; f[d] = true; k[d] = tempClosed(ctx, i, d) ? 'closed' : 'auto'; }
         else if (wantDays.has(d)) { w[d] = true; f[d] = true; ws[d] = true; }    // 出勤希望日は必ず出勤
+        else if (noWeekend && [0, 6].includes(U.dow(ctx.y, ctx.m, d))) { w[d] = false; f[d] = true; k[d] = 'auto'; } // 土日は休み
         else if (full) { w[d] = true; f[d] = true; }                              // 希望休以外は出勤
         else if (want && want.only) { w[d] = false; f[d] = true; k[d] = 'auto'; } // 記載のない日は休み
         else if (!fresh && c && c.t === 'o') { w[d] = false; k[d] = 'auto'; }

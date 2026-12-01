@@ -376,6 +376,12 @@ const App = (() => {
     'staff-menu': t => openStaffMenu(t.dataset.sid),
     'staff-reset': t => resetStaff(t.dataset.sid, t.dataset.mode),
     'store-bulk': t => openStoreBulk(t.dataset.sid),
+    'staff-auto': async t => {
+      const p = M.staff(t.dataset.sid);
+      if (!await ask(`${p.name}さんの${ymLabel()}のシフトを、スタッフ設定をもとに自動作成します。\n希望休・有給・臨時休・出勤希望日・固定したセルと、ほかのスタッフのシフトはそのまま残ります。`, { ok: '自動作成する' })) return;
+      closeModal();
+      runScheduler(true, new Set([p.id]));
+    },
     'store-bulk-apply': t => applyStoreBulk(t.dataset.sid),
     'staff-menu-back': t => openStaffMenu(t.dataset.sid),
     'history': openHistory,
@@ -541,7 +547,7 @@ const App = (() => {
         const who = only ? `・${[...only].map(id => M.staff(id)?.name).filter(Boolean).join('・')}のみ` : '';
         logHistory(ym, fresh ? 'auto' : 'fix', fresh ? `自動作成（要確認 ${afterList.length}件${who}）` : `自動調整：${diff || `要確認 ${afterList.length}件`}`, snap);
         DB.save(); render();
-        toast(fresh ? `${only ? `入力した${only.size}名の` : ''}シフトを自動作成しました（要確認 ${afterList.length}件）`
+        toast(fresh ? `${only ? `${[...only].map(id => M.staff(id)?.name).filter(Boolean).join('・')}さんの` : ''}シフトを自動作成しました（要確認 ${afterList.length}件）`
           : `調整しました：${diff || `要確認 ${afterList.length}件`}（${changed.size}セル変更）`);
       }
     } catch (err) {
@@ -637,6 +643,8 @@ const App = (() => {
       <div class="modal-body">
         <p class="hint">現在：出勤 ${work}日 ・ 希望休/有給 ${req}日${wish ? ` ・ 出勤希望日 ${wish}日` : ''}</p>
         <div class="pick-list">
+          <button class="pick" data-act="staff-auto" data-sid="${sid}">
+            <b>自動作成</b><span class="muted">スタッフ設定（メイン店舗・対応店舗・月の休日数${p.noWeekend ? '・土日勤務不可' : ''}）をもとに、このスタッフのシフトだけ作成します</span></button>
           <button class="pick" data-act="store-bulk" data-sid="${sid}" ${work ? '' : 'disabled'}>
             <b>出勤店舗一括変更</b><span class="muted">${work ? 'この月の出勤日の店舗を、すべてひとつの店舗に変更します' : '出勤日がないため変更できません'}</span></button>
           <button class="pick" data-act="staff-reset" data-sid="${sid}" data-mode="shift">

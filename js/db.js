@@ -45,7 +45,7 @@ const DB = (() => {
       hours: { wd: { open: '10:00', close: '19:00' }, hol: { open: '10:00', close: '19:00' } }, req: { wd: 1, hol: 1 },
     }, st));
     s.staff = (s.staff || []).map(p => Object.assign({
-      short: '', type: 'パート', start: '10:00', end: '18:00', stores: ['all'], main: 'free', offDays: 9, grants: [], appraiser: false,
+      short: '', type: 'パート', start: '10:00', end: '18:00', stores: ['all'], main: 'free', offDays: 9, grants: [], appraiser: false, noWeekend: false,
     }, p));
     s.months = s.months || {};
     return s;

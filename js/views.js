@@ -334,7 +334,7 @@ const V = (() => {
     return `${sicon(st)}<div class="sum-main"><b>${esc(st.name)}</b><span class="muted">略称「${esc(st.short)}」・${wd}・${closed}・必要 ${st.req.wd}/${st.req.hol}名</span></div><span class="chev">⌄</span>`;
   }
   function staffSummary(p) {
-    return `<span class="avatar">${esc((p.short || p.name).slice(0, 1))}</span><div class="sum-main"><b>${esc(p.name)}${p.appraiser ? ' <span class="apr">査定員</span>' : ''}</b>
+    return `<span class="avatar">${esc((p.short || p.name).slice(0, 1))}</span><div class="sum-main"><b>${esc(p.name)}${p.appraiser ? ' <span class="apr">査定員</span>' : ''}${p.noWeekend ? ' <span class="apr wk">土日不可</span>' : ''}</b>
       <span class="muted">${esc(p.type)}・${esc(p.start)}〜${esc(p.end)}・メイン ${esc(M.mainLabel(p))}・対応 ${esc(M.capLabel(p))}</span></div><span class="chev">⌄</span>`;
   }
 
@@ -394,6 +394,8 @@ const V = (() => {
           <option value="free" ${p.main === 'free' ? 'selected' : ''}>フリー</option>
           ${state.stores.map(s => `<option value="${s.id}" ${p.main === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
           </select><span class="hint">原則この店舗に配置。他店に欠員があり対応可能な場合のみ応援に回ります</span></div></div>
+        <div class="f-row"><label>土日勤務</label><div><label class="switch"><input type="checkbox" ${b('noWeekend', 'data-type="bool"')} ${p.noWeekend ? 'checked' : ''}><span></span>土日勤務不可</label>
+          <span class="hint">ONにすると、自動作成で土曜・日曜を休みにします（休日数に含みます。出勤希望日で土日を指定した場合はそちらを優先）</span></div></div>
         <div class="f-row"><label>査定員</label><div><label class="switch"><input type="checkbox" ${b('appraiser', 'data-type="bool"')} ${p.appraiser ? 'checked' : ''}><span></span>査定員</label>
           <span class="hint">各店舗に査定員が1人もいない日はアラートを表示し、自動作成でも優先して配置します</span></div></div>
         <div class="f-row"><label>月の休日数</label><div><input type="number" min="0" max="31" class="w-num" ${b('offDays', 'data-type="num"')} value="${esc(p.offDays)}"> 日
