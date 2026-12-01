@@ -546,6 +546,8 @@ details.hist[open] { border-color: var(--ink); }
 .csv-item .muted { font-size: 12px; flex: 1; }
 .csv-tools { display: flex; gap: 6px; }
 
+.apr.wk { background: var(--line2); color: var(--ink); }
+
 /* 確認ダイアログ */
 .confirm-layer { z-index: 120; align-items: center !important; padding: 16px !important; }
 .modal.confirm { max-width: 420px; border-radius: 18px !important; }
