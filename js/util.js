@@ -26,6 +26,12 @@ const U = (() => {
   const shortHM = n => { const h = Math.floor(n / 60), m = n % 60; return m ? `${h}:${pad2(m)}` : `${h}`; };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = (p = 'id') => p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+  /** 2026/12/13 14:05 形式 */
+  const fmtDateTime = ts => {
+    if (!ts) return '';
+    const d = new Date(ts);
+    return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  };
   const normDigits = s => String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
   const normName = s => String(s || '').replace(/[\s　]/g, '');
 
@@ -82,7 +88,7 @@ const U = (() => {
 
   return {
     WD, pad2, ymKey, parseYM, daysInMonth, dateStr, dow, addMonth, todayYM, todayStr,
-    toMin, toHM, shortHM, esc, uid, normDigits, normName, contrastText, tint, holidayName,
+    toMin, toHM, shortHM, esc, uid, normDigits, fmtDateTime, normName, contrastText, tint, holidayName,
   };
 })();
 

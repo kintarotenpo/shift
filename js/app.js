@@ -143,6 +143,11 @@ const App = (() => {
     renderView();
   }
 
+  /** 最終更新日時の表示（作成者・閲覧者共通） */
+  function updChip() {
+    const t = S().months[ui.ym]?.updatedAt;
+    return t ? `<span class="upd-chip" title="この月のシフトを最後に更新した日時">最終更新 <b>${U.fmtDateTime(t)}</b></span>` : '';
+  }
   function renderToolbar() {
     const tb = $('#toolbar');
     if (ui.tab === 'leave' || ui.tab === 'settings') { tb.innerHTML = ''; tb.hidden = true; return; }
@@ -161,6 +166,7 @@ const App = (() => {
     if (ui.mode === 'viewer') {
       const st = S();
       tb.innerHTML = inAppNote + `<div class="tb-group">
+        ${updChip()}
         <label class="me-sel"><span>自分の名前</span><select data-change="me"><option value="">選択してください</option>
           ${st.staff.map(p => `<option value="${p.id}" ${ui.me === p.id ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></label>
         ${ui.me ? `<label class="chk"><input type="checkbox" data-change="onlyMe" ${ui.onlyMe ? 'checked' : ''}> 自分だけ表示</label>` : ''}
@@ -178,6 +184,7 @@ const App = (() => {
         <select class="sel" data-change="status" aria-label="状態">
           <option value="draft" ${mon?.status !== 'final' ? 'selected' : ''}>暫定</option>
           <option value="final" ${mon?.status === 'final' ? 'selected' : ''}>確定</option></select>
+        ${updChip()}
       </div>
       <div class="tb-group right">
         <button class="btn" data-act="history">履歴</button>
@@ -513,6 +520,7 @@ const App = (() => {
     const mon = DB.month(ym);
     const snap = JSON.stringify(mon.cells);
     const histSnap = monthSnap(ym);
+    const prevUpdated = mon.updatedAt;
     const beforeList = Alerts.compute(S(), ym).list;
     const before = Alerts.score(beforeList, S());
     busy(true, fresh ? 'シフトを自動作成しています…' : 'アラートを調整しています…');
@@ -522,7 +530,7 @@ const App = (() => {
       const afterList = Alerts.compute(S(), ym).list;
       const after = Alerts.score(afterList, S());
       if (!fresh && after >= before) {
-        mon.cells = JSON.parse(snap);
+        mon.cells = JSON.parse(snap); mon.updatedAt = prevUpdated;
         ui.undo = null;
         logHistory(ym, 'fix', '自動調整を実行（改善しないため変更なし）');
         DB.save(); render();
@@ -548,7 +556,7 @@ const App = (() => {
       }
     } catch (err) {
       console.error(err);
-      mon.cells = JSON.parse(snap);
+      mon.cells = JSON.parse(snap); mon.updatedAt = prevUpdated;
       DB.save(); render();
       toast('エラーが発生したため、元のシフトに戻しました: ' + err.message);
     }
@@ -600,6 +608,7 @@ const App = (() => {
   function record(ym, label, before) {
     const after = monthSnap(ym);
     if (after === before) return;
+    DB.month(ym).updatedAt = Date.now(); // 最終更新日時（シフトの内容が変わったときだけ更新）
     stack.undo.push({ ym, label, before, after });
     if (stack.undo.length > 50) stack.undo.shift();
     stack.redo = [];
@@ -1140,7 +1149,7 @@ const App = (() => {
     stage.innerHTML = `<div class="export-sheet ${isDay ? 'is-day' : 'is-month'}">
       <div class="ex-head"><img src="${await getLogoPng().catch(() => '')}" alt="">
         <div class="ex-title">${title}</div>
-        <div class="ex-date">出力日 ${U.todayStr().replace(/-/g, '/')}</div></div>${body}</div>`;
+        <div class="ex-date">最終更新 ${U.fmtDateTime(st.months[ui.ym]?.updatedAt) || '—'}</div></div>${body}</div>`;
     await document.fonts.ready;
     const el = stage.firstElementChild;
     try {
