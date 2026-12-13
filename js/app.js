@@ -1138,8 +1138,9 @@ const App = (() => {
     const body = isDay ? V.day(st, u, al, { export: true }) : V.month(st, u, al, { export: true }) + V.legend(st, u);
     const stage = $('#exportStage');
     stage.innerHTML = `<div class="export-sheet ${isDay ? 'is-day' : 'is-month'}">
-      <div class="ex-head"><img src="${await getLogoPng().catch(() => '')}" alt=""><div><div class="ex-title">${title}</div>
-      <div class="ex-sub">出力日 ${U.todayStr().replace(/-/g, '/')}</div></div></div>${body}</div>`;
+      <div class="ex-head"><img src="${await getLogoPng().catch(() => '')}" alt="">
+        <div class="ex-title">${title}</div>
+        <div class="ex-date">出力日 ${U.todayStr().replace(/-/g, '/')}</div></div>${body}</div>`;
     await document.fonts.ready;
     const el = stage.firstElementChild;
     try {
