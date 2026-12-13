@@ -149,8 +149,15 @@ const App = (() => {
     tb.hidden = false;
     const inAppNote = IN_APP ? `<div class="inapp-note"><span>アプリ内ブラウザでは保存機能が一部使えません</span>
       ${IS_LINE ? `<a class="btn sm dark" href="${U.esc(externalUrl())}">ブラウザで開く</a>` : '<span class="tiny">右上のメニューから「ブラウザで開く」を選んでください</span>'}</div>` : '';
-    const exportMenu = `<details class="dd"><summary class="btn">ダウンロード</summary><div class="menu">
-      <button data-act="export-pdf">PDFで保存</button><button data-act="export-jpg">JPG画像で保存</button></div></details>`;
+    // 作成者は「作成者用」と「閲覧用（スタッフに配る形式）」の両方を保存できる
+    const exportMenu = ui.mode === 'viewer'
+      ? `<details class="dd"><summary class="btn">ダウンロード</summary><div class="menu">
+        <button data-act="export-pdf">PDFで保存</button><button data-act="export-jpg">JPG画像で保存</button></div></details>`
+      : `<details class="dd"><summary class="btn">ダウンロード</summary><div class="menu">
+        <span class="menu-label">作成者用（休みの区分・人数・集計つき）</span>
+        <button data-act="export-pdf">PDFで保存</button><button data-act="export-jpg">JPG画像で保存</button>
+        <span class="menu-label">閲覧用（スタッフに配る形式）</span>
+        <button data-act="export-pdf" data-view="viewer">PDFで保存</button><button data-act="export-jpg" data-view="viewer">JPG画像で保存</button></div></details>`;
     if (ui.mode === 'viewer') {
       const st = S();
       tb.innerHTML = inAppNote + `<div class="tb-group">
@@ -409,8 +416,8 @@ const App = (() => {
       document.querySelectorAll('[data-csvsid]').forEach(cb => { cb.checked = t.dataset.on === '1'; });
       updateCsvModal();
     },
-    'export-pdf': () => exportImage('pdf'),
-    'export-jpg': () => exportImage('jpg'),
+    'export-pdf': t => exportImage('pdf', t.dataset.view),
+    'export-jpg': t => exportImage('jpg', t.dataset.view),
     'share': copyShareLink,
     'share-fallback-copy': () => {
       const inp = $('#shareUrl');
@@ -1119,21 +1126,26 @@ const App = (() => {
     c.getContext('2d').drawImage(img, 0, 0, 128, 128);
     return (logoPng = c.toDataURL('image/png'));
   }
-  async function renderCanvas() {
+  /** view='viewer' のときは閲覧用の形式（休みはすべて「休」・集計は出勤と休日合計のみ）で描画 */
+  async function renderCanvas(view) {
     if (!window.html2canvas) throw new Error('画像化ライブラリを読み込めませんでした（オフラインの可能性）');
     const st = S(), [y, m] = U.parseYM(ui.ym);
     const isDay = ui.tab === 'day';
-    const title = isDay ? `${m}月${ui.day}日（${U.WD[U.dow(y, m, ui.day)]}）のシフト` : `${y}年${m}月 シフト表`;
-    const body = isDay ? V.day(st, ui, alerts, { export: true }) : V.month(st, ui, alerts, { export: true }) + V.legend(st, ui);
+    const asViewer = ui.mode === 'viewer' || view === 'viewer';
+    const u = asViewer && ui.mode === 'editor' ? { ...ui, mode: 'viewer', me: '', onlyMe: false, undo: null } : ui;
+    const al = asViewer ? { list: [], streak: new Set(), dayShort: {}, storeShort: {} } : alerts;
+    const title = isDay ? `${y}年${m}月${ui.day}日（${U.WD[U.dow(y, m, ui.day)]}）シフト` : `${y}年${m}月シフト`;
+    const body = isDay ? V.day(st, u, al, { export: true }) : V.month(st, u, al, { export: true }) + V.legend(st, u);
     const stage = $('#exportStage');
     stage.innerHTML = `<div class="export-sheet ${isDay ? 'is-day' : 'is-month'}">
       <div class="ex-head"><img src="${await getLogoPng().catch(() => '')}" alt=""><div><div class="ex-title">${title}</div>
-      <div class="ex-sub">${U.esc(st.settings.appName)} ・ <b>${statusLabel()}</b> ・ 出力 ${U.todayStr().replace(/-/g, '/')}</div></div></div>${body}</div>`;
+      <div class="ex-sub">出力日 ${U.todayStr().replace(/-/g, '/')}</div></div></div>${body}</div>`;
     await document.fonts.ready;
     const el = stage.firstElementChild;
     try {
       const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: el.scrollWidth + 40 });
-      return { canvas, name: isDay ? `shift_${ui.ym}-${U.pad2(ui.day)}` : `shift_${ui.ym}` };
+      const suffix = asViewer && ui.mode === 'editor' ? '_閲覧用' : '';
+      return { canvas, name: (isDay ? `shift_${ui.ym}-${U.pad2(ui.day)}` : `shift_${ui.ym}`) + suffix };
     } finally { stage.innerHTML = ''; }
   }
   const toBlob = (canvas, type = 'image/jpeg') => new Promise(r => canvas.toBlob(r, type, 0.92));
@@ -1162,10 +1174,10 @@ const App = (() => {
     }
     return pdf;
   }
-  async function exportImage(kind) {
+  async function exportImage(kind, view) {
     busy(true, kind === 'pdf' ? 'PDFを作成しています…' : '画像を作成しています…');
     try {
-      const { canvas, name } = await renderCanvas();
+      const { canvas, name } = await renderCanvas(view);
       if (IN_APP) { busy(false); await openSaveSheet(canvas, name, kind); return; }
       if (kind === 'pdf') {
         if (!window.jspdf) throw new Error('PDFライブラリを読み込めませんでした');

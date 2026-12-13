@@ -56,7 +56,7 @@ const V = (() => {
     if (flags.today) cls += ' today';
     if (flags.me) cls += ' me';
     if (flags.chg) cls += ' chg';
-    if (c && c.lk) cls += ' lk';
+    if (c && c.lk && flags.ui && flags.ui.mode === 'editor') cls += ' lk';
     if (c && c.wish && flags.ui && flags.ui.mode === 'editor') cls += ' wish';
     if (!c) return `<td class="${cls} e" ${a}><span class="dash">・</span></td>`;
     if (c.t === 'o') {
@@ -246,6 +246,7 @@ const V = (() => {
       if (!sd) chip = '<span class="chip gray">定休日</span>';
       else if (shorts.length) chip += `<span class="chip ng">不足 ${shorts.map(a => `${U.shortHM(a.from)}-${U.shortHM(a.to)}`).join(' / ')}</span>`;
       else if (!noApr) chip = '<span class="chip ok">充足</span>';
+      if (ui.mode === 'viewer' && sd) chip = ''; // 閲覧者には人員の過不足を出さない
 
       h += `<section class="store-card" style="--sc:${st.color}">
         <header class="sc-head">${sicon(st)}<div class="sc-title"><h3>${esc(st.name)}</h3>
@@ -259,7 +260,7 @@ const V = (() => {
         for (const { p, c } of list) {
           h += `<div class="tl-row"><div class="tl-label"><span class="nm">${esc(p.name)}</span><span class="ty">${esc(p.type)}</span></div>
             <div class="tl-track">${sd ? `<div class="zone" style="left:${pct(sd.open)};width:${wid(sd.open, sd.close)}"></div>` : ''}
-            <div class="bar${c.lk ? ' lk' : ''}" data-sid="${p.id}" data-d="${d}" style="left:${pct(c.st)};width:${wid(c.st, c.en)};background:${st.color};color:${U.contrastText(st.color)}">
+            <div class="bar${c.lk && ui.mode === 'editor' ? ' lk' : ''}" data-sid="${p.id}" data-d="${d}" style="left:${pct(c.st)};width:${wid(c.st, c.en)};background:${st.color};color:${U.contrastText(st.color)}">
             <span>${U.toHM(c.st)}–${U.toHM(c.en)}</span></div></div></div>`;
         }
         if (sd) {
