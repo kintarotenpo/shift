@@ -174,11 +174,11 @@ const App = (() => {
       </div>
       <div class="tb-group right">
         <button class="btn" data-act="history">履歴</button>
-        <details class="dd"><summary class="btn">CSV</summary><div class="menu">
-          <button data-act="csv-export">CSVを出力</button><button data-act="csv-import">CSVを読み込む</button></div></details>
+        <button class="btn" data-act="save-files" title="この月のシフト（CSV）と、設定を含む全データ（JSON）を保存">保存</button>
         ${exportMenu}
         <button class="btn primary" data-act="share">共有</button>
         <details class="dd"><summary class="btn icon" aria-label="その他">…</summary><div class="menu">
+          <button data-act="csv-import">CSVを読み込む</button>
           <button data-act="clear-month">この月を白紙に戻す</button></div></details>
       </div>`;
   }
@@ -411,22 +411,14 @@ const App = (() => {
     },
     'export-pdf': () => exportImage('pdf'),
     'export-jpg': () => exportImage('jpg'),
-    'share': openShare,
-    'share-line': () => {
-      const msg = $('#shareMsg').value;
-      window.open('https://line.me/R/share?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    'share': copyShareLink,
+    'share-fallback-copy': () => {
+      const inp = $('#shareUrl');
+      inp.select(); inp.setSelectionRange(0, inp.value.length);
+      try { document.execCommand('copy'); toast('共有リンクをコピーしました'); closeModal(); }
+      catch (e) { toast('リンクを長押し（右クリック）してコピーしてください'); }
     },
-    'share-native': async () => {
-      const msg = $('#shareMsg').value;
-      try { await navigator.share({ title: `${ymLabel()} シフト`, text: msg }); }
-      catch (e) { if (e.name !== 'AbortError') toast('共有できませんでした'); }
-    },
-    'share-copy': async () => {
-      const msg = $('#shareMsg').value;
-      try { await navigator.clipboard.writeText(msg); toast('コピーしました'); }
-      catch (e) { $('#shareMsg').select(); document.execCommand('copy'); toast('コピーしました'); }
-    },
-    'share-image': shareImage,
+    'save-files': saveFiles,
     'sheet-share': async () => {
       try { await navigator.share({ files: [sheetFile], title: `${ymLabel()} シフト` }); }
       catch (e) { if (e.name !== 'AbortError') toast('共有できませんでした。画像を長押しして保存してください'); }
@@ -492,10 +484,7 @@ const App = (() => {
       if (!await ask('この付与を削除しますか？', { ok: '削除する', danger: true })) return;
       p.grants.splice(+t.dataset.gi, 1); DB.save(); render();
     },
-    'backup-export': () => {
-      const blob = new Blob([JSON.stringify(S(), null, 1)], { type: 'application/json' });
-      download(blob, `shiftboard_backup_${U.todayStr()}.json`);
-    },
+    'backup-export': () => download(backupBlob(), `settings_${U.todayStr().replace(/-/g, '_')}.json`),
     'backup-import': () => { $('#jsonFile').value = ''; $('#jsonFile').click(); },
     'load-sample': async () => {
       if (!await ask('店舗・スタッフ・シフトをすべてサンプルデータに置き換えます。よろしいですか？', { ok: '置き換える', danger: true })) return;
@@ -987,6 +976,15 @@ const App = (() => {
   }
 
   /* ---------- CSV ---------- */
+  /** 設定・全月のシフトを含むJSON（「バックアップを読み込む」で復元できます） */
+  const backupBlob = () => new Blob([JSON.stringify(S(), null, 1)], { type: 'application/json' });
+  /** 「保存」ボタン：この月のシフトCSVと、設定のJSONをまとめて保存 */
+  function saveFiles() {
+    if (IN_APP) { toast('アプリ内ブラウザでは保存できません。「ブラウザで開く」から操作してください'); return; }
+    csvExport();
+    setTimeout(() => download(backupBlob(), `settings_${U.todayStr().replace(/-/g, '_')}.json`), 400);
+    toast('シフトのCSVと設定のJSONを保存しました');
+  }
   function csvExport() {
     const st = S(), [y, m] = U.parseYM(ui.ym), N = U.daysInMonth(y, m);
     const cells = st.months[ui.ym]?.cells || {};
@@ -1176,22 +1174,6 @@ const App = (() => {
     } catch (err) { console.error(err); toast(err.message); }
     busy(false);
   }
-  async function shareImage() {
-    busy(true, '画像を作成しています…');
-    try {
-      const { canvas, name } = await renderCanvas();
-      const file = new File([await toBlob(canvas)], name + '.jpg', { type: 'image/jpeg' });
-      busy(false);
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: `${ymLabel()} シフト` }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      if (IN_APP) { await openSaveSheet(canvas, name, 'jpg'); return; }
-      download(file, file.name);
-      toast('画像を保存しました（この端末は画像の直接共有に未対応です）');
-    } catch (err) { console.error(err); busy(false); toast(err.message); }
-  }
-
   /** アプリ内ブラウザ用：画像を表示して長押し保存・共有・外部ブラウザへ誘導 */
   async function openSaveSheet(canvas, name, kind) {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
@@ -1213,36 +1195,40 @@ const App = (() => {
   let sheetFile = null;
 
   /* ---------- 共有 ---------- */
-  async function openShare() {
-    let url;
+  /** 共有：閲覧専用リンクをクリップボードにコピーするだけ */
+  function copyShareLink() {
+    const urlP = (async () => (ui.mode === 'viewer' ? location.href
+      : `${location.origin}${location.pathname}?openExternalBrowser=1#v=${await Share.encode(S(), ui.ym)}`))();
+    // Safari はクリック直後でないとコピーできないため、ClipboardItem にリンク作成の完了待ちを渡す
+    let copied;
     try {
-      url = ui.mode === 'viewer' ? location.href
-        : `${location.origin}${location.pathname}?openExternalBrowser=1#v=${await Share.encode(S(), ui.ym)}`;
-    } catch (e) { console.error(e); toast('共有リンクを作成できませんでした'); return; }
-    const status = statusLabel();
-    if (ui.mode === 'editor') { logHistory(ui.ym, 'share', `共有リンクを作成（${status}版）`); DB.save(); }
-    const [y, m] = U.parseYM(ui.ym);
-    const msg = ui.mode === 'viewer'
-      ? `${y}年${m}月のシフト表です。\n${url}`
-      : status === '確定'
-        ? `【シフト確定】\n${y}年${m}月のシフトが確定しました。\n下記リンクからご確認ください。\n${url}`
-        : `【暫定シフト作成完了】\n${y}年${m}月の暫定シフトを作成しました。\n下記リンクからご確認いただき、変更のご希望があればご連絡ください。\n${url}`;
+      copied = window.ClipboardItem && navigator.clipboard?.write
+        ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': urlP.then(u => new Blob([u], { type: 'text/plain' })) })])
+        : urlP.then(u => navigator.clipboard.writeText(u));
+    } catch (e) { copied = Promise.reject(e); }
     const local = location.protocol === 'file:' || /^(localhost|127\.)/.test(location.hostname);
-    openModal(`${modalHead('共有')}
-      <div class="modal-body">
-        ${local ? '<p class="note warn">※ 現在この端末内で開いているため、リンクは他の人のスマホでは開けません。GitHub Pages に公開したURLで操作してください。</p>' : ''}
-        ${ui.mode === 'editor' ? `<p class="hint">スタッフ用の<b>閲覧専用リンク</b>（${status}版・${ymLabel()}）です。修正した場合は、もう一度共有すると最新版のリンクになります。</p>` : ''}
-        <label class="lbl">送信メッセージ（編集できます）</label>
-        <textarea id="shareMsg" rows="6">${U.esc(msg)}</textarea>
-        <div class="share-grid">
-          <button class="share-btn line" data-act="share-line"><span class="sicon-b">LINE</span>LINEで送る</button>
-          ${navigator.share ? '<button class="share-btn" data-act="share-native"><span class="sicon-b">↗</span>他のアプリで共有</button>' : ''}
-          <button class="share-btn" data-act="share-copy"><span class="sicon-b">⧉</span>メッセージをコピー</button>
-          <button class="share-btn" data-act="share-image"><span class="sicon-b">JPG</span>画像で共有・保存</button>
-          <button class="share-btn" data-act="export-pdf"><span class="sicon-b">PDF</span>PDFで保存</button>
+    const after = () => {
+      if (ui.mode === 'editor') { logHistory(ui.ym, 'share', `共有リンクをコピー（${statusLabel()}版）`); DB.save(); }
+    };
+    Promise.all([urlP, copied]).then(() => {
+      after();
+      toast(local ? '共有リンクをコピーしました（※この端末内のURLのため、他のスマホでは開けません）'
+        : `共有リンクをコピーしました（${ui.mode === 'editor' ? `${ymLabel()}・${statusLabel()}版` : ymLabel()}）`);
+    }).catch(async err => {
+      console.error(err);
+      const url = await urlP.catch(() => null);
+      if (!url) { toast('共有リンクを作成できませんでした'); return; }
+      after();
+      // クリップボードが使えない環境：リンクを表示して手動でコピー
+      openModal(`${modalHead('共有リンク')}
+        <div class="modal-body">
+          <p class="hint">自動でコピーできなかったため、下のリンクをコピーしてください。</p>
+          <input type="text" id="shareUrl" readonly value="${U.esc(url)}" style="width:100%">
         </div>
-        <p class="tiny muted">リンクの長さ: ${url.length.toLocaleString()}文字</p>
-      </div>`);
+        <div class="modal-foot"><button class="btn ghost" data-act="modal-close">閉じる</button>
+          <button class="btn primary" data-act="share-fallback-copy">コピー</button></div>`);
+      $('#shareUrl').select();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
