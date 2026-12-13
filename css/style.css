@@ -550,6 +550,10 @@ details.hist[open] { border-color: var(--ink); }
 
 .apr.wk { background: var(--line2); color: var(--ink); }
 
+/* 最終更新日時 */
+.upd-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; background: var(--y); color: #000; font-size: 13px; white-space: nowrap; }
+.upd-chip b { font-weight: 900; font-variant-numeric: tabular-nums; }
+
 /* 確認ダイアログ */
 .confirm-layer { z-index: 120; align-items: center !important; padding: 16px !important; }
 .modal.confirm { max-width: 420px; border-radius: 18px !important; }
