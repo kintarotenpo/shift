@@ -120,6 +120,8 @@ button { cursor: pointer; }
 }
 .dd .menu button { border: 0; background: none; text-align: left; padding: 9px 12px; border-radius: 8px; font-weight: 500; }
 .dd .menu button:hover { background: var(--y-soft); }
+.dd .menu .menu-label { font-size: 10px; color: var(--muted); padding: 8px 12px 2px; white-space: nowrap; }
+.dd .menu .menu-label ~ .menu-label { border-top: 1px solid var(--line2); margin-top: 4px; }
 
 /* ---------- Alert bar ---------- */
 #alertBar { max-width: 1600px; margin: 0 auto; padding: 0 20px; }
