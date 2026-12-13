@@ -575,8 +575,9 @@ details.hist[open] { border-color: var(--ink); }
 .export-sheet.is-day { width: 1100px; }
 .ex-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 4px solid var(--y); }
 .ex-head img { width: 44px; height: 44px; }
-.ex-title { font-size: 22px; font-weight: 900; }
-.ex-sub { font-size: 12px; color: var(--muted); }
+.ex-title { font-size: 24px; font-weight: 900; }
+/* 出力日：最新版かどうかひと目でわかるよう、タイトルの横に大きく表示 */
+.ex-date { font-size: 19px; font-weight: 900; color: var(--ink); background: var(--y); padding: 2px 12px; border-radius: 8px; margin-left: 6px; }
 .export .table-wrap, .table-wrap.export { max-height: none; overflow: visible; box-shadow: none; border: 1px solid var(--line); }
 .table-wrap.export .mtable thead th, .table-wrap.export .mtable .date-col { position: static; }
 .export-sheet .store-card { box-shadow: none; border: 1px solid var(--line); border-top: 5px solid var(--sc); }
