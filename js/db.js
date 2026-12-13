@@ -48,6 +48,13 @@ const DB = (() => {
       short: '', type: 'パート', start: '10:00', end: '18:00', stores: ['all'], main: 'free', offDays: 9, grants: [], appraiser: false, noWeekend: false,
     }, p));
     s.months = s.months || {};
+    // 最終更新日時が未記録の月は、変更履歴の最新の日時で補う（共有の記録は除く）
+    for (const mon of Object.values(s.months)) {
+      if (mon && !mon.updatedAt) {
+        const h = (mon.history || []).find(x => x.type !== 'share');
+        if (h) mon.updatedAt = h.t;
+      }
+    }
     return s;
   }
 

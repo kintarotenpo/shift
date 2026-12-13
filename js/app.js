@@ -146,7 +146,9 @@ const App = (() => {
   /** 最終更新日時の表示（作成者・閲覧者共通） */
   function updChip() {
     const t = S().months[ui.ym]?.updatedAt;
-    return t ? `<span class="upd-chip" title="この月のシフトを最後に更新した日時">最終更新 <b>${U.fmtDateTime(t)}</b></span>` : '';
+    if (!t && ui.mode === 'viewer') return '';
+    // 作成者には常に表示（未記録の月は「—」）
+    return `<span class="upd-chip${t ? '' : ' none'}" title="この月のシフトを最後に更新した日時">最終更新 <b>${t ? U.fmtDateTime(t) : '—'}</b></span>`;
   }
   function renderToolbar() {
     const tb = $('#toolbar');
